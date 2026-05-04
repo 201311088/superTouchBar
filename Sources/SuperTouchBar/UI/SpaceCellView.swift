@@ -1,0 +1,72 @@
+import Cocoa
+
+/// Touch Bar custom cell.
+///
+/// IMPORTANT: must be an NSButton (not a plain NSView) — Touch Bar input lands
+/// as direct-touch NSTouch events that flow through NSButton's internal touch
+/// handling. NSView.mouseDown does not fire (mouse events ≠ direct touch),
+/// and NSClickGestureRecognizer attached to a plain NSView also does not
+/// receive Touch Bar taps in NSCustomTouchBarItem context. Confirmed in this
+/// project after testing both paths. MTMR/Pock follow the same pattern.
+///
+/// Active highlight is rendered via `layer.backgroundColor` instead of an
+/// NSButton bezel so we can use the system accent color directly.
+final class SpaceCellView: NSButton {
+    private var clickHandler: (() -> Void)?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+
+        wantsLayer = true
+        layer?.cornerRadius = 6
+        layer?.masksToBounds = true
+
+        // Strip the default bezel so our layer background shows through.
+        isBordered = false
+        bezelStyle = .rounded
+        imagePosition = .imageLeft
+        imageScaling = .scaleProportionallyDown
+        imageHugsTitle = true
+        font = NSFont.systemFont(ofSize: 12, weight: .medium)
+        title = ""
+
+        target = self
+        action = #selector(handleClick)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not implemented") }
+
+    @objc private func handleClick() {
+        clickHandler?()
+    }
+
+    func configure(
+        icon: NSImage?,
+        text: String,
+        active: Bool,
+        onClick: @escaping () -> Void
+    ) {
+        image = icon
+        if icon != nil {
+            image?.size = NSSize(width: 22, height: 22)
+        }
+
+        let attrs: [NSAttributedString.Key: Any] = [
+            .foregroundColor: active ? NSColor.white : NSColor.labelColor,
+            .font: NSFont.systemFont(ofSize: 12, weight: .medium),
+        ]
+        attributedTitle = NSAttributedString(string: text, attributes: attrs)
+
+        // Disable implicit CALayer animations so the highlight flips instantly
+        // on Mission Control space switch — no fade-in lag.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.backgroundColor = active
+            ? NSColor.controlAccentColor.cgColor
+            : NSColor(white: 0.20, alpha: 0.85).cgColor
+        CATransaction.commit()
+
+        clickHandler = onClick
+        needsDisplay = true
+    }
+}
