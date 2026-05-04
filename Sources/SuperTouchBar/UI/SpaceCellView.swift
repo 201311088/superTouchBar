@@ -36,6 +36,31 @@ final class SpaceCellView: NSButton {
 
     required init?(coder: NSCoder) { fatalError("not implemented") }
 
+    // NSButton's intrinsicContentSize varies with content kind:
+    //   text-only  (desktop "1")     → ~14×16
+    //   image+text (fullscreen)      → ~80×22
+    //   image-only (tile composite)  → ~52×22
+    // That gave the three cell types visibly different heights and uneven
+    // margins. Force a uniform 28pt height across all kinds.
+    //
+    // Horizontal padding is split:
+    //   - single-app fullscreen (icon + label) is information-dense (the
+    //     app name already eats width); use tight margins (3pt total)
+    //   - other kinds (tile composite, desktop label-only) use breathing
+    //     room (12pt total)
+    override var intrinsicContentSize: NSSize {
+        let base = super.intrinsicContentSize
+        let uniformHeight: CGFloat = 28
+        let minWidth: CGFloat = 36
+        let isSingleAppFullscreen = (imagePosition == .imageLeft && image != nil)
+        let horizontalPadding: CGFloat = isSingleAppFullscreen ? 1 : 12
+        let contentWidth = base.width >= 0 ? base.width : 0
+        return NSSize(
+            width: max(contentWidth + horizontalPadding, minWidth),
+            height: uniformHeight
+        )
+    }
+
     @objc private func handleClick() {
         clickHandler?()
     }

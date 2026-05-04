@@ -15,6 +15,7 @@ import Cocoa
 final class TouchBarController: NSObject, NSTouchBarDelegate {
     private let provider: SpaceProvider
     private let spaceController: SpaceController
+    private let snapshotManager: SnapshotManager
     private let iconResolver = IconResolver()
     private var spaces: [Space] = []
     private var systemTrayItem: NSCustomTouchBarItem?
@@ -31,9 +32,14 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
     private static let trayItemID = NSTouchBarItem.Identifier("com.supertouchbar.tray")
     private static let cellPrefix = "com.supertouchbar.space."
 
-    init(provider: SpaceProvider, spaceController: SpaceController) {
+    init(
+        provider: SpaceProvider,
+        spaceController: SpaceController,
+        snapshotManager: SnapshotManager
+    ) {
         self.provider = provider
         self.spaceController = spaceController
+        self.snapshotManager = snapshotManager
     }
 
     // MARK: - Lifecycle
@@ -143,7 +149,9 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
         }
 
         let item = NSCustomTouchBarItem(identifier: identifier)
-        let cell = SpaceCellView(frame: NSRect(x: 0, y: 0, width: 90, height: 30))
+        // Frame is essentially advisory — SpaceCellView's intrinsicContentSize
+        // override drives the actual size for Touch Bar layout.
+        let cell = SpaceCellView(frame: .zero)
         applyConfiguration(to: cell, space: space)
         item.view = cell
         cellRegistry[space.id64] = cell
@@ -169,7 +177,17 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
             } else {
                 label = "\(space.index)"
             }
-        case .desktop, .unknown:
+        case .desktop:
+            // Use the captured snapshot of this desktop if available;
+            // fall back to the index number on cold start (before any
+            // capture has happened) or when Screen Recording is denied.
+            if let snap = snapshotManager.snapshot(for: space.id64) {
+                label = ""
+                icon = snap
+            } else {
+                label = "\(space.index)"
+            }
+        case .unknown:
             label = "\(space.index)"
         }
 

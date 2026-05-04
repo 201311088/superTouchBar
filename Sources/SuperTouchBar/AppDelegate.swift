@@ -4,6 +4,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var spaceProvider: SpaceProvider!
     private var spaceController: SpaceController!
     private var spaceObserver: SpaceObserver!
+    private var snapshotManager: SnapshotManager!
     private var touchBarController: TouchBarController!
     private var lastFingerprint: String = ""
 
@@ -12,15 +13,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         spaceProvider = SpaceProvider()
         spaceController = SpaceController(provider: spaceProvider)
+        snapshotManager = SnapshotManager()
         touchBarController = TouchBarController(
             provider: spaceProvider,
-            spaceController: spaceController
+            spaceController: spaceController,
+            snapshotManager: snapshotManager
         )
         spaceObserver = SpaceObserver { [weak self] reason in
             self?.handleSpaceChange(reason: reason)
         }
 
         touchBarController.install()
+        snapshotManager.start(provider: spaceProvider)
         spaceObserver.start()
 
         // Initial render
@@ -32,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         Log.info("App", "shutting down")
         spaceObserver?.stop()
+        snapshotManager?.stop()
         touchBarController?.uninstall()
     }
 
