@@ -97,7 +97,9 @@ final class SpaceController {
     // MARK: - Fullscreen / tile
 
     private func jumpToFullscreen(_ space: Space) {
-        if let app = space.app, activateApp(pid: app.pid, name: app.name) {
+        // For tile (split-view), activating either side switches to the tile
+        // space — macOS treats both apps as belonging to the same space.
+        if let app = space.apps.first, activateApp(pid: app.pid, name: app.name) {
             Log.info("Jump", "id64=\(space.id64) -> activate(\(app.name))")
             return
         }

@@ -23,11 +23,17 @@ struct Space: Equatable {
     let id64: UInt64
     let index: Int          // 1-based, MC top strip order
     let type: SpaceType
-    let app: AppRef?
+    /// All regular GUI app owners on this space, in CGS owner order.
+    /// - Empty for desktop spaces
+    /// - 1 entry for normal fullscreen
+    /// - 2 entries for split-view tile (drag-merged fullscreens)
+    let apps: [AppRef]
     let isActive: Bool
-    /// CGS display UUID this Space belongs to. Required to call
-    /// `CGSManagedDisplaySetCurrentSpace(_:_:_:)` for jumping.
+    /// CGS display UUID this Space belongs to.
     let displayUUID: String
+
+    /// Convenience for callers that only care about the host (fullscreen).
+    var primaryApp: AppRef? { apps.first }
 
     var summary: String {
         let marker = isActive ? "*" : " "
@@ -35,7 +41,10 @@ struct Space: Equatable {
         case .desktop:
             return "\(marker)\(index):desk"
         case .fullscreen, .tile:
-            return "\(marker)\(index):\(app?.name ?? "?")"
+            // macOS reports drag-merged split-view as type=fullscreen with
+            // multiple owners, so always show all app names joined.
+            let names = apps.map(\.name).joined(separator: "+")
+            return "\(marker)\(index):\(names.isEmpty ? "?" : names)"
         case .unknown:
             return "\(marker)\(index):?"
         }
@@ -44,11 +53,12 @@ struct Space: Equatable {
     /// Stable identity-affecting fingerprint. Two Spaces with the same fingerprint
     /// can share a Touch Bar item without re-render.
     var fingerprint: String {
-        [
+        let appsPart = apps.isEmpty
+            ? "_"
+            : apps.map { "\($0.pid):\($0.name)" }.joined(separator: ",")
+        return [
             String(id64), String(index), type.rawValue,
-            app?.pid.description ?? "_",
-            app?.name ?? "_",
-            app?.bundlePath ?? "_",
+            appsPart,
             isActive ? "1" : "0",
         ].joined(separator: "|")
     }

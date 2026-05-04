@@ -153,13 +153,26 @@ final class TouchBarController: NSObject, NSTouchBarDelegate {
     private func applyConfiguration(to cell: SpaceCellView, space: Space) {
         let label: String
         var icon: NSImage?
-        if (space.type == .fullscreen || space.type == .tile), let app = space.app {
-            label = app.name
-            icon = iconResolver.icon(forBundlePath: app.bundlePath)
-        } else {
+
+        switch space.type {
+        case .fullscreen, .tile:
+            // macOS reports drag-merged split-view as type=fullscreen too,
+            // so we don't trust the type tag — we count apps. 1 = single
+            // fullscreen, 2+ = tile rendering with composite icon.
+            if space.apps.count >= 2 {
+                label = ""
+                icon = iconResolver.composedIcon(
+                    forBundlePaths: space.apps.map(\.bundlePath))
+            } else if let app = space.apps.first {
+                label = app.name
+                icon = iconResolver.icon(forBundlePath: app.bundlePath)
+            } else {
+                label = "\(space.index)"
+            }
+        case .desktop, .unknown:
             label = "\(space.index)"
-            icon = nil
         }
+
         cell.configure(icon: icon, text: label, active: space.isActive) { [weak self, space] in
             Log.info(
                 "TouchBar",

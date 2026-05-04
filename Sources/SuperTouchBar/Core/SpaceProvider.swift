@@ -38,12 +38,12 @@ final class SpaceProvider {
         for (i, sp) in spaces.enumerated() {
             let id64 = Self.unwrapID64(sp["id64"])
             let type = SpaceType(raw: (sp["type"] as? Int) ?? -1)
-            let appRef = resolveApp(sid: id64, type: type, runningByPID: runningByPID)
+            let apps = resolveApps(sid: id64, type: type, runningByPID: runningByPID)
             result.append(Space(
                 id64: id64,
                 index: i + 1,
                 type: type,
-                app: appRef,
+                apps: apps,
                 isActive: id64 == activeID,
                 displayUUID: displayUUID
             ))
@@ -58,27 +58,36 @@ final class SpaceProvider {
         return 0
     }
 
-    private func resolveApp(
+    private func resolveApps(
         sid: UInt64,
         type: SpaceType,
         runningByPID: [Int: NSRunningApplication]
-    ) -> AppRef? {
-        guard type == .fullscreen || type == .tile else { return nil }
+    ) -> [AppRef] {
+        guard type == .fullscreen || type == .tile else { return [] }
         let owners = CGSSpaceCopyOwners(cid, sid) as? [Int] ?? []
 
-        // First: prefer regular activation policy (the actual GUI app, not helpers).
+        var refs: [AppRef] = []
+        var seen = Set<Int32>()
+
+        // Pass 1: regular GUI apps in owner order (the actual hosts, not helpers).
         for pid in owners {
-            if let app = runningByPID[pid], app.activationPolicy == .regular {
-                return makeRef(app)
+            guard let app = runningByPID[pid], app.activationPolicy == .regular else { continue }
+            let pidVal = app.processIdentifier
+            if seen.insert(pidVal).inserted {
+                refs.append(makeRef(app))
             }
         }
-        // Fallback: any owner with a NSRunningApplication entry.
-        for pid in owners {
-            if let app = runningByPID[pid] {
-                return makeRef(app)
+        // Pass 2: any owner if no regular GUI app matched (rare).
+        if refs.isEmpty {
+            for pid in owners {
+                guard let app = runningByPID[pid] else { continue }
+                let pidVal = app.processIdentifier
+                if seen.insert(pidVal).inserted {
+                    refs.append(makeRef(app))
+                }
             }
         }
-        return nil
+        return refs
     }
 
     private func makeRef(_ app: NSRunningApplication) -> AppRef {

@@ -46,16 +46,22 @@ final class SpaceCellView: NSButton {
         active: Bool,
         onClick: @escaping () -> Void
     ) {
+        // Don't override `image.size` here — IconResolver sets 22×22 for
+        // single icons and a wider intrinsic size for composite (tile) icons.
         image = icon
-        if icon != nil {
-            image?.size = NSSize(width: 22, height: 22)
-        }
 
-        let attrs: [NSAttributedString.Key: Any] = [
-            .foregroundColor: active ? NSColor.white : NSColor.labelColor,
-            .font: NSFont.systemFont(ofSize: 12, weight: .medium),
-        ]
-        attributedTitle = NSAttributedString(string: text, attributes: attrs)
+        if text.isEmpty && icon != nil {
+            // Image-only cells (e.g. tile with composite icon, no label).
+            imagePosition = .imageOnly
+            attributedTitle = NSAttributedString(string: "")
+        } else {
+            imagePosition = .imageLeft
+            let attrs: [NSAttributedString.Key: Any] = [
+                .foregroundColor: active ? NSColor.white : NSColor.labelColor,
+                .font: NSFont.systemFont(ofSize: 12, weight: .medium),
+            ]
+            attributedTitle = NSAttributedString(string: text, attributes: attrs)
+        }
 
         // Disable implicit CALayer animations so the highlight flips instantly
         // on Mission Control space switch — no fade-in lag.
